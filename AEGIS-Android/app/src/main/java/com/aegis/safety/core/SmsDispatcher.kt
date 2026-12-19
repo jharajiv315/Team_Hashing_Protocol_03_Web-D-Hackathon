@@ -11,11 +11,13 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.telephony.SmsManager
+import android.telephony.SubscriptionManager
 import androidx.core.content.ContextCompat
 
 /**
  * Dual-mode SMS Dispatcher:
- * - In usbAutoSms flavor (when SEND_SMS is declared & granted): automatically sends real multipart SMS in background.
+ * - In usbAutoSms flavor (when SEND_SMS is declared & granted): automatically sends real SMS in background.
+ * - Uses sendTextMessage() for single-segment messages and explicit RECEIVER_EXPORTED for Android 14+ callbacks.
  * - In playSafe flavor (no SEND_SMS so Play Protect never blocks): provides safe 1-tap SMS Composer & WhatsApp intents.
  */
 object SmsDispatcher {
@@ -42,10 +44,25 @@ object SmsDispatcher {
     fun hasAutoSmsPermission(context: Context): Boolean =
         ContextCompat.checkSelfPermission(context, Manifest.permission.SEND_SMS) == PackageManager.PERMISSION_GRANTED
 
-    /**
-     * Automatically sends carrier SMS in background if SEND_SMS is available & granted (usbAutoSms build).
-     * Returns true if auto-send was attempted, false if this is the Play-Protect-safe build or permission isn't granted.
-     */
+    private fun resolveSmsManager(context: Context): SmsManager {
+        val subId = SubscriptionManager.getDefaultSmsSubscriptionId()
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val base = context.getSystemService(SmsManager::class.java)
+            if (base != null && subId != SubscriptionManager.INVALID_SUBSCRIPTION_ID) {
+                base.createForSubscriptionId(subId)
+            } else {
+                base ?: @Suppress("DEPRECATION") SmsManager.getDefault()
+            }
+        } else {
+            @Suppress("DEPRECATION")
+            if (subId != SubscriptionManager.INVALID_SUBSCRIPTION_ID) {
+                SmsManager.getSmsManagerForSubscriptionId(subId)
+            } else {
+                SmsManager.getDefault()
+            }
+        }
+    }
+
     fun tryAutoSendSmsIfPermitted(
         context: Context,
         contacts: List<TrustedContact>,
@@ -65,18 +82,16 @@ object SmsDispatcher {
             return true
         }
 
-        val smsManager: SmsManager = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            context.getSystemService(SmsManager::class.java) ?: @Suppress("DEPRECATION") SmsManager.getDefault()
-        } else {
-            @Suppress("DEPRECATION")
-            SmsManager.getDefault()
-        }
+        val smsManager = resolveSmsManager(context)
 
         targets.forEachIndexed { idx, contact ->
             val rawClean = contact.phone.replace(Regex("[\\s\\-()]"), "")
-            val cleanNumber = if (rawClean.length == 11 && rawClean.startsWith("0")) {
+            val withoutLeadingZero = if (rawClean.length == 11 && rawClean.startsWith("0")) {
                 rawClean.substring(1)
             } else rawClean
+            val cleanNumber = if (withoutLeadingZero.length == 10 && withoutLeadingZero.all(Char::isDigit)) {
+                "+91$withoutLeadingZero"
+            } else withoutLeadingZero
             val action = "com.aegis.safety.SMS_SENT_${System.currentTimeMillis()}_$idx"
 
             val receiver = object : BroadcastReceiver() {
@@ -84,7 +99,7 @@ object SmsDispatcher {
                     runCatching { context.applicationContext.unregisterReceiver(this) }
                     when (resultCode) {
                         Activity.RESULT_OK -> onStatus(contact.name, cleanNumber, "Auto-SMS Sent to ${contact.name} ✓", true)
-                        SmsManager.RESULT_ERROR_GENERIC_FAILURE -> onStatus(contact.name, cleanNumber, "SMS failed (Check SIM/balance)", false)
+                        SmsManager.RESULT_ERROR_GENERIC_FAILURE -> onStatus(contact.name, cleanNumber, "SMS failed (Check SIM/balance/default SMS SIM)", false)
                         SmsManager.RESULT_ERROR_NO_SERVICE -> onStatus(contact.name, cleanNumber, "SMS failed (No signal)", false)
                         else -> onStatus(contact.name, cleanNumber, "SMS failed (code $resultCode)", false)
                     }
@@ -92,7 +107,7 @@ object SmsDispatcher {
             }
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                context.applicationContext.registerReceiver(receiver, IntentFilter(action), Context.RECEIVER_NOT_EXPORTED)
+                context.applicationContext.registerReceiver(receiver, IntentFilter(action), Context.RECEIVER_EXPORTED)
             } else {
                 @Suppress("UnspecifiedRegisterReceiverFlag")
                 context.applicationContext.registerReceiver(receiver, IntentFilter(action))
@@ -100,17 +115,28 @@ object SmsDispatcher {
 
             runCatching {
                 val parts = smsManager.divideMessage(message)
-                val sentIntents = ArrayList<PendingIntent>(parts.size)
-                for (pIdx in parts.indices) {
+                val piFlags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                if (parts.size <= 1) {
                     val pi = PendingIntent.getBroadcast(
                         context.applicationContext,
-                        (System.currentTimeMillis() % 100000).toInt() + idx * 10 + pIdx,
+                        (System.currentTimeMillis() % 100000).toInt() + idx * 10,
                         Intent(action).setPackage(context.packageName),
-                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                        piFlags
                     )
-                    sentIntents.add(pi)
+                    smsManager.sendTextMessage(cleanNumber, null, message, pi, null)
+                } else {
+                    val sentIntents = ArrayList<PendingIntent>(parts.size)
+                    for (pIdx in parts.indices) {
+                        val pi = PendingIntent.getBroadcast(
+                            context.applicationContext,
+                            (System.currentTimeMillis() % 100000).toInt() + idx * 10 + pIdx,
+                            Intent(action).setPackage(context.packageName),
+                            piFlags
+                        )
+                        sentIntents.add(pi)
+                    }
+                    smsManager.sendMultipartTextMessage(cleanNumber, null, parts, sentIntents, null)
                 }
-                smsManager.sendMultipartTextMessage(cleanNumber, null, parts, sentIntents, null)
             }.onFailure { err ->
                 runCatching { context.applicationContext.unregisterReceiver(receiver) }
                 onStatus(contact.name, cleanNumber, "SMS error: ${err.localizedMessage ?: "unknown"}", false)

@@ -60,6 +60,7 @@ import com.aegis.safety.ui.theme.AegisColors
 @Composable
 fun ConsentOnboardingScreen(
     initialName: String,
+    initialPhone: String,
     initialSafePin: String,
     initialDuressPin: String,
     initialMedical: MedicalNotes,
@@ -72,6 +73,7 @@ fun ConsentOnboardingScreen(
         mic: Boolean,
         evidence: Boolean,
         userName: String,
+        userPhone: String,
         safePin: String,
         duressPin: String,
         medicalNotes: MedicalNotes
@@ -87,6 +89,7 @@ fun ConsentOnboardingScreen(
 
     // Step 2
     var userName by remember { mutableStateOf(initialName) }
+    var userPhone by remember { mutableStateOf(initialPhone) }
     var safePin by remember { mutableStateOf(initialSafePin) }
     var duressPin by remember { mutableStateOf(initialDuressPin) }
     var bloodGroup by remember { mutableStateOf(initialMedical.bloodGroup) }
@@ -186,6 +189,14 @@ fun ConsentOnboardingScreen(
                         value = userName,
                         onValueChange = { userName = it },
                         label = { Text("Your Name") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    OutlinedTextField(
+                        value = userPhone,
+                        onValueChange = { userPhone = it },
+                        label = { Text("Your Mobile No. (for receiving Guardian alerts)") },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true
                     )
@@ -354,6 +365,7 @@ fun ConsentOnboardingScreen(
                                     allowMic,
                                     allowEvidence,
                                     userName,
+                                    userPhone,
                                     safePin,
                                     duressPin,
                                     initialMedical.copy(

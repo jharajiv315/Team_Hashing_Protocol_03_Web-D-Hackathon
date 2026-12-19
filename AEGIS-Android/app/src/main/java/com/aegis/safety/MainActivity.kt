@@ -122,14 +122,15 @@ private fun AegisRootApp(viewModel: AegisViewModel) {
         ) {
             ConsentOnboardingScreen(
                 initialName = state.userName,
+                initialPhone = state.userPhone,
                 initialSafePin = state.safePin,
                 initialDuressPin = state.duressPin,
                 initialMedical = state.medicalNotes,
                 contacts = state.contacts,
                 onAddContact = { n, r, p, role -> viewModel.addOrUpdateContact(n, r, p, role) },
                 onDeleteContact = { viewModel.deleteContact(it) },
-                onFinishSetup = { loc, motion, mic, evidence, name, safePin, duressPin, medical ->
-                    viewModel.completeGuidedSetup(loc, motion, mic, evidence, name, safePin, duressPin, medical)
+                onFinishSetup = { loc, motion, mic, evidence, name, phone, safePin, duressPin, medical ->
+                    viewModel.completeGuidedSetup(loc, motion, mic, evidence, name, phone, safePin, duressPin, medical)
                     val perms = buildList {
                         if (loc) {
                             add(Manifest.permission.ACCESS_FINE_LOCATION)
@@ -278,7 +279,7 @@ private fun AegisRootApp(viewModel: AegisViewModel) {
                 )
                 AppTab.PROFILE -> ProfileAndMedicalScreen(
                     state = state,
-                    onUpdateUserName = { viewModel.updateUserName(it) },
+                    onUpdateUserProfile = { n, p -> viewModel.updateUserProfile(n, p) },
                     onUpdatePins = { s, d -> viewModel.updatePins(s, d) },
                     onSaveMedical = { viewModel.updateMedicalNotes(it) },
                     onUpdateServerHost = { viewModel.updateServerHost(it) },

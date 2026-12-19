@@ -170,27 +170,29 @@ class VaultCrypto(context: Context) {
 
     fun loadServerHost(): String = prefs.getString("server_host", "192.168.1.100") ?: "192.168.1.100"
 
-    fun saveUserProfile(name: String, safePin: String, duressPin: String) {
+    fun saveUserProfile(name: String, phone: String, safePin: String, duressPin: String) {
         val obj = JSONObject().apply {
             put("name", name)
+            put("phone", phone)
             put("safePin", safePin)
             put("duressPin", duressPin)
         }
         prefs.edit().putString("profile_enc", encrypt(obj.toString())).apply()
     }
 
-    fun loadUserProfile(): Triple<String, String, String> {
-        val raw = prefs.getString("profile_enc", null) ?: return Triple("Priya", "1234", "9999")
-        val json = decrypt(raw) ?: return Triple("Priya", "1234", "9999")
+    fun loadUserProfile(): List<String> {
+        val raw = prefs.getString("profile_enc", null) ?: return listOf("Priya", "", "1234", "9999")
+        val json = decrypt(raw) ?: return listOf("Priya", "", "1234", "9999")
         return try {
             val o = JSONObject(json)
-            Triple(
+            listOf(
                 o.optString("name", "Priya").ifBlank { "Priya" },
+                o.optString("phone", ""),
                 o.optString("safePin", "1234").ifBlank { "1234" },
                 o.optString("duressPin", "9999").ifBlank { "9999" }
             )
         } catch (_: Exception) {
-            Triple("Priya", "1234", "9999")
+            listOf("Priya", "", "1234", "9999")
         }
     }
 }

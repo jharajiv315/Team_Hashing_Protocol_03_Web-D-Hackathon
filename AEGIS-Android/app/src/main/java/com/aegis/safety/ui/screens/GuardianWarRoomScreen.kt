@@ -385,6 +385,32 @@ private fun GuardianWarRoomContent(
             .padding(horizontal = 20.dp, vertical = 6.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
+        // Incoming Live Friend Alert Card (if another phone triggered an SOS to your number!)
+        val incoming = state.incomingFriendAlert
+        if (incoming != null) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(AegisColors.RoseBtnBg)
+                    .border(1.5.dp, AegisColors.SosRed, RoundedCornerShape(18.dp))
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(incoming.title, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = AegisColors.SosRed)
+                Text(incoming.message, fontSize = 13.sp, color = AegisColors.TextPrimary)
+                Button(
+                    onClick = {
+                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(incoming.mapUrl))) }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = AegisColors.SosRed),
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+                    Text("OPEN LIVE LOCATION", color = Color.White, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+
         // Alert Status Card + 10s Backup Escalation
         Column(
             modifier = Modifier

@@ -418,7 +418,7 @@ fun JourneyCheckInScreen(
 @Composable
 fun ProfileAndMedicalScreen(
     state: AegisUiState,
-    onUpdateUserName: (String) -> Unit,
+    onUpdateUserProfile: (name: String, phone: String) -> Unit,
     onUpdatePins: (safePin: String, duressPin: String) -> Unit,
     onSaveMedical: (MedicalNotes) -> Unit,
     onUpdateServerHost: (String) -> Unit,
@@ -426,6 +426,7 @@ fun ProfileAndMedicalScreen(
     onOpenSensorControls: () -> Unit
 ) {
     var nameInput by remember(state.userName) { mutableStateOf(state.userName) }
+    var phoneInput by remember(state.userPhone) { mutableStateOf(state.userPhone) }
     var safePinInput by remember(state.safePin) { mutableStateOf(state.safePin) }
     var duressPinInput by remember(state.duressPin) { mutableStateOf(state.duressPin) }
     var bloodGroup by remember(state.medicalNotes) { mutableStateOf(state.medicalNotes.bloodGroup) }
@@ -502,13 +503,30 @@ fun ProfileAndMedicalScreen(
                     modifier = Modifier.weight(1f),
                     singleLine = true
                 )
+                OutlinedTextField(
+                    value = phoneInput,
+                    onValueChange = { phoneInput = it },
+                    label = { Text("Your Mobile No.") },
+                    modifier = Modifier.weight(1.2f),
+                    singleLine = true
+                )
                 Button(
-                    onClick = { onUpdateUserName(nameInput) },
+                    onClick = { onUpdateUserProfile(nameInput, phoneInput) },
                     colors = ButtonDefaults.buttonColors(containerColor = AegisColors.PrimaryNavy)
                 ) {
                     Text("Save", color = Color.White)
                 }
             }
+            val listenTopic = com.aegis.safety.core.RemoteAlertRelay.topicForPhone(state.userPhone)
+            Text(
+                text = if (listenTopic != null) {
+                    "Listening live for friend alerts on: $listenTopic ✓"
+                } else {
+                    "Enter your mobile number above so friends' alerts ring on this phone automatically."
+                },
+                fontSize = 11.sp,
+                color = if (listenTopic != null) AegisColors.SafeEmerald else AegisColors.TextMuted
+            )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(
                     value = safePinInput,

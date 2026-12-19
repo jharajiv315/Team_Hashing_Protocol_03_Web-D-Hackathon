@@ -32,9 +32,10 @@ class AegisViewModel(application: Application) : AndroidViewModel(application) {
         run {
             val profile = vault.loadUserProfile()
             AegisUiState(
-                userName = profile.first,
-                safePin = profile.second,
-                duressPin = profile.third,
+                userName = profile.getOrElse(0) { "Priya" },
+                userPhone = profile.getOrElse(1) { "" },
+                safePin = profile.getOrElse(2) { "1234" },
+                duressPin = profile.getOrElse(3) { "9999" },
                 consent = vault.loadConsent(),
                 contacts = vault.loadContacts(),
                 medicalNotes = vault.loadMedicalNotes(),
@@ -91,13 +92,42 @@ class AegisViewModel(application: Application) : AndroidViewModel(application) {
     private var locationLoopJob: Job? = null
     private var backupEscalationJob: Job? = null
     private var journeyJob: Job? = null
+    private var incomingPollJob: Job? = null
+    private val seenRelayIds = mutableSetOf<String>()
     private var trailStep = 0
 
     init {
         if (_uiState.value.consent.consentAccepted) {
             activateSensors()
+            startIncomingAlertListener()
         }
-        addLog("AEGIS Initialized", "Encrypted AES-256-GCM Vault loaded. Simulated demo mode active.", "INFO")
+        addLog("AEGIS Initialized", "Encrypted AES-256-GCM Vault loaded. Instant relay ready.", "INFO")
+    }
+
+    private fun startIncomingAlertListener() {
+        incomingPollJob?.cancel()
+        val myPhone = _uiState.value.userPhone
+        if (RemoteAlertRelay.topicForPhone(myPhone) == null) return
+        incomingPollJob = viewModelScope.launch {
+            while (isActive) {
+                val incoming = RemoteAlertRelay.pollIncomingAlerts(myPhone, seenRelayIds)
+                incoming.forEach { alert ->
+                    AegisNotificationHelper.showIncomingFriendAlertNotification(
+                        context = appContext,
+                        title = alert.title,
+                        message = alert.message,
+                        mapUrl = alert.mapUrl
+                    )
+                    _uiState.update {
+                        it.copy(
+                            incomingFriendAlert = alert,
+                            logs = prependLog(it.logs, "INCOMING FRIEND SOS", alert.message, "CRITICAL")
+                        )
+                    }
+                }
+                delay(2500L)
+            }
+        }
     }
 
     fun completeGuidedSetup(
@@ -106,11 +136,13 @@ class AegisViewModel(application: Application) : AndroidViewModel(application) {
         allowMic: Boolean,
         allowEvidence: Boolean,
         userName: String,
+        userPhone: String,
         safePin: String,
         duressPin: String,
         medicalNotes: MedicalNotes
     ) {
         val cleanName = userName.trim().ifBlank { "Priya" }
+        val cleanPhone = userPhone.trim()
         val cleanSafe = safePin.filter { it.isDigit() }.take(4).ifBlank { "1234" }.padEnd(4, '0')
         val cleanDuress = duressPin.filter { it.isDigit() }.take(4).ifBlank { "9999" }.padEnd(4, '9')
 
@@ -123,20 +155,22 @@ class AegisViewModel(application: Application) : AndroidViewModel(application) {
             allowVoiceKeyword = false
         )
         vault.saveConsent(updatedConsent)
-        vault.saveUserProfile(cleanName, cleanSafe, cleanDuress)
+        vault.saveUserProfile(cleanName, cleanPhone, cleanSafe, cleanDuress)
         vault.saveMedicalNotes(medicalNotes)
 
         _uiState.update {
             it.copy(
                 consent = updatedConsent,
                 userName = cleanName,
+                userPhone = cleanPhone,
                 safePin = cleanSafe,
                 duressPin = cleanDuress,
                 medicalNotes = medicalNotes
             )
         }
         activateSensors()
-        addLog("Setup Complete", "Profile ($cleanName), PINs, Contacts & AES-256-GCM Vault configured.", "SAFE")
+        startIncomingAlertListener()
+        addLog("Setup Complete", "Profile ($cleanName), PINs, Contacts & Vault configured.", "SAFE")
     }
 
     fun activateSensors() {
@@ -182,18 +216,19 @@ class AegisViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun updateUserName(name: String) {
-        if (name.isBlank()) return
-        val clean = name.trim()
-        vault.saveUserProfile(clean, _uiState.value.safePin, _uiState.value.duressPin)
-        _uiState.update { it.copy(userName = clean) }
+    fun updateUserProfile(name: String, phone: String) {
+        val cleanName = name.trim().ifBlank { _uiState.value.userName }
+        val cleanPhone = phone.trim()
+        vault.saveUserProfile(cleanName, cleanPhone, _uiState.value.safePin, _uiState.value.duressPin)
+        _uiState.update { it.copy(userName = cleanName, userPhone = cleanPhone) }
+        startIncomingAlertListener()
     }
 
     fun updatePins(newSafePin: String, newDuressPin: String) {
         val s = newSafePin.filter { it.isDigit() }
         val d = newDuressPin.filter { it.isDigit() }
         if (s.length == 4 && d.length == 4 && s != d) {
-            vault.saveUserProfile(_uiState.value.userName, s, d)
+            vault.saveUserProfile(_uiState.value.userName, _uiState.value.userPhone, s, d)
             _uiState.update { it.copy(safePin = s, duressPin = d) }
         }
     }
@@ -451,8 +486,25 @@ class AegisViewModel(application: Application) : AndroidViewModel(application) {
             )
         }
 
-        // Sync initial alert to optional Node backend
+        // Sync initial alert to optional Node backend AND instant HTTPS Relay (ntfy.sh) for friend's phone!
         viewModelScope.launch {
+            val (relayCount, relayNames) = RemoteAlertRelay.publishAlertToContacts(
+                contacts = stateSnap.contacts,
+                senderName = stateSnap.userName,
+                message = smsPayload,
+                mapUrl = mapsUrl,
+                isDuress = isDuress
+            )
+            if (relayCount > 0) {
+                val namesStr = relayNames.joinToString(", ")
+                _uiState.update {
+                    it.copy(
+                        smsDeliveryStatus = "Instant Alert Sent to $namesStr ✓",
+                        logs = prependLog(it.logs, "Instant Alert Delivered", "Sent live push notification to $namesStr", "SAFE")
+                    )
+                }
+            }
+
             val ok = backend.postAlert(
                 hostIp = stateSnap.serverHostIp,
                 alertId = newAlertId,
@@ -466,8 +518,8 @@ class AegisViewModel(application: Application) : AndroidViewModel(application) {
             )
             _uiState.update {
                 it.copy(
-                    backendSyncStatus = if (ok) "Synced Live to War-Room ($trackUrl)" else "Local Simulation (Backend Offline)",
-                    offlineQueueCount = if (ok) 0 else it.offlineQueueCount + 1
+                    backendSyncStatus = if (ok) "Synced Live to War-Room ($trackUrl)" else if (relayCount > 0) "Instant HTTPS Relay Active ✓" else "Local Mode",
+                    offlineQueueCount = if (ok || relayCount > 0) 0 else it.offlineQueueCount + 1
                 )
             }
         }
