@@ -1,0 +1,721 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KAVACH // SilentPulse — Hackathon Winning Blueprint</title>
+  <style>
+    @page {
+      size: A4;
+      margin: 10mm 12mm 12mm 12mm;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+      color: #0f172a;
+      background: #f8fafc;
+      line-height: 1.5;
+      font-size: 13px;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+
+    .container {
+      max-width: 920px;
+      margin: 24px auto;
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 14px;
+      overflow: hidden;
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.06);
+    }
+
+    @media print {
+      body {
+        background: #ffffff;
+        font-size: 11.5px;
+      }
+      .container {
+        margin: 0;
+        border: none;
+        border-radius: 0;
+        box-shadow: none;
+        max-width: 100%;
+      }
+    }
+
+    /* Hero Header */
+    .hero {
+      background: linear-gradient(135deg, #0b1120 0%, #172554 55%, #1e1b4b 100%);
+      color: #f8fafc;
+      padding: 28px 32px 24px 32px;
+      border-bottom: 4px solid #ef4444;
+    }
+
+    .hero-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .pill {
+      display: inline-block;
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.12);
+      color: #e2e8f0;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+    }
+
+    .pill-red {
+      background: rgba(239, 68, 68, 0.22);
+      color: #fecaca;
+      border-color: rgba(248, 113, 113, 0.45);
+    }
+
+    .hero h1 {
+      font-size: 26px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      margin-bottom: 6px;
+    }
+
+    .hero h1 span {
+      color: #38bdf8;
+    }
+
+    .hero-sub {
+      font-size: 13.5px;
+      color: #cbd5e1;
+      max-width: 760px;
+      margin-bottom: 16px;
+    }
+
+    .meta-strip {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      background: rgba(15, 23, 42, 0.45);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      border-radius: 10px;
+      padding: 10px 14px;
+    }
+
+    .meta-item label {
+      display: block;
+      font-size: 9.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #94a3b8;
+      font-weight: 700;
+    }
+
+    .meta-item strong {
+      font-size: 12px;
+      color: #ffffff;
+    }
+
+    .safety-banner {
+      background: #fef2f2;
+      border-bottom: 1px solid #fecaca;
+      color: #991b1b;
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 8px 32px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .content {
+      padding: 20px 28px 14px 28px;
+    }
+
+    section {
+      margin-bottom: 15px;
+      break-inside: avoid;
+    }
+
+    .section-allow-break {
+      break-inside: auto;
+    }
+
+    h2 {
+      font-size: 15.5px;
+      font-weight: 800;
+      color: #0f172a;
+      margin-bottom: 10px;
+      padding-bottom: 5px;
+      border-bottom: 2px solid #e2e8f0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .num-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+      background: #1d4ed8;
+      color: #ffffff;
+      font-size: 11.5px;
+      font-weight: 800;
+      flex-shrink: 0;
+    }
+
+    p {
+      color: #334155;
+      margin-bottom: 8px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+    }
+
+    .card {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 12px 14px;
+      break-inside: avoid;
+    }
+
+    .card-accent {
+      border-left: 4px solid #2563eb;
+    }
+
+    .card-red {
+      border-left: 4px solid #dc2626;
+      background: #fffafa;
+    }
+
+    .card-emerald {
+      border-left: 4px solid #059669;
+      background: #f0fdf4;
+    }
+
+    .card h3 {
+      font-size: 12.8px;
+      font-weight: 700;
+      color: #0f172a;
+      margin-bottom: 5px;
+    }
+
+    .card p, .card li {
+      font-size: 11.8px;
+      color: #475569;
+    }
+
+    ul {
+      padding-left: 16px;
+    }
+
+    li {
+      margin-bottom: 4px;
+    }
+
+    /* Tables */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 6px;
+      font-size: 11.5px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    th {
+      background: #0f172a;
+      color: #f8fafc;
+      text-align: left;
+      padding: 8px 10px;
+      font-weight: 700;
+      font-size: 11px;
+      letter-spacing: 0.03em;
+    }
+
+    th.highlight-col {
+      background: #1e40af;
+    }
+
+    td {
+      padding: 7px 10px;
+      border-top: 1px solid #e2e8f0;
+      vertical-align: top;
+      color: #334155;
+    }
+
+    tr:nth-child(even) td {
+      background: #f8fafc;
+    }
+
+    td.highlight-cell {
+      background: #eff6ff !important;
+      color: #1e3a8a;
+      font-weight: 600;
+    }
+
+    .tag-no {
+      color: #b91c1c;
+      font-weight: 700;
+    }
+
+    .tag-yes {
+      color: #047857;
+      font-weight: 700;
+    }
+
+    /* Workflow Pipeline */
+    .pipeline {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-top: 8px;
+    }
+
+    .step-box {
+      background: #0f172a;
+      color: #f8fafc;
+      border-radius: 10px;
+      padding: 11px 12px;
+      position: relative;
+      border-top: 3px solid #38bdf8;
+    }
+
+    .step-box.step-warn {
+      border-top-color: #f59e0b;
+    }
+
+    .step-box.step-red {
+      border-top-color: #ef4444;
+    }
+
+    .step-box.step-green {
+      border-top-color: #10b981;
+    }
+
+    .step-label {
+      font-size: 9.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #94a3b8;
+      font-weight: 700;
+      margin-bottom: 3px;
+    }
+
+    .step-title {
+      font-size: 12.2px;
+      font-weight: 800;
+      color: #ffffff;
+      margin-bottom: 5px;
+    }
+
+    .step-box ul {
+      padding-left: 14px;
+      margin: 0;
+    }
+
+    .step-box li {
+      font-size: 10.8px;
+      color: #cbd5e1;
+      margin-bottom: 3px;
+    }
+
+    .step-box code {
+      background: rgba(255, 255, 255, 0.14);
+      color: #f8fafc;
+    }
+
+    .callout {
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      border-left: 4px solid #2563eb;
+      border-radius: 8px;
+      padding: 10px 14px;
+      margin-top: 10px;
+      font-size: 12px;
+      color: #1e3a8a;
+    }
+
+    .demo-step {
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+      padding: 7px 10px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      margin-bottom: 6px;
+    }
+
+    .demo-time {
+      background: #0f172a;
+      color: #38bdf8;
+      font-weight: 800;
+      font-size: 10.5px;
+      padding: 2px 7px;
+      border-radius: 5px;
+      white-space: nowrap;
+      margin-top: 1px;
+    }
+
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 11px;
+      background: #e2e8f0;
+      color: #0f172a;
+      padding: 1px 5px;
+      border-radius: 4px;
+    }
+
+    .page-break {
+      page-break-before: always;
+      break-before: page;
+    }
+
+    .footer {
+      margin-top: 10px;
+      padding-top: 8px;
+      border-top: 1px solid #e2e8f0;
+      display: flex;
+      justify-content: space-between;
+      font-size: 10px;
+      color: #64748b;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- HEADER -->
+    <div class="hero">
+      <div class="hero-top">
+        <span class="pill">Code Variant • Protocol 03: Hostile Takeover</span>
+        <span class="pill pill-red">Challenge ID: CV-P03-005 • 6-Hour Build</span>
+      </div>
+      <h1>KAVACH <span>// SilentPulse</span></h1>
+      <p class="hero-sub">
+        A Zero-Attention, Anti-Coercion Mobile Safety Companion &amp; Real-Time Guardian War-Room engineered for hostile, attacker-present emergencies.
+      </p>
+      <div class="meta-strip">
+        <div class="meta-item">
+          <label>Target Users</label>
+          <strong>Women, Students &amp; Shift Workers</strong>
+        </div>
+        <div class="meta-item">
+          <label>Architecture</label>
+          <strong>Mobile PWA + Guardian War-Room</strong>
+        </div>
+        <div class="meta-item">
+          <label>Core Differentiator</label>
+          <strong>Duress PIN + Camouflage + Fusion</strong>
+        </div>
+        <div class="meta-item">
+          <label>Demo Format</label>
+          <strong>Live 2-Device WebSocket Sync</strong>
+        </div>
+      </div>
+    </div>
+
+    <div class="safety-banner">
+      <span>⚠️ COMPLIANCE NOTICE:</span>
+      <span>Hackathon Prototype Only — All alerts, SMS logs, and tracking links use consenting test contacts and simulated dispatch. Never contacts 112 or real emergency services.</span>
+    </div>
+
+    <div class="content">
+      <!-- SECTION 1: RESEARCH & PROBLEM -->
+      <section>
+        <h2><span class="num-badge">1</span> Research Insights: Why Existing Safety Apps Fail</h2>
+        <p>
+          In real-world confrontations, unlocking a phone, speaking aloud, or holding an obvious SOS button wastes critical seconds and escalates danger by alerting the attacker. Safety-tech research exposes <strong>three systemic gaps</strong> in existing apps:
+        </p>
+        <div class="grid-3">
+          <div class="card card-red">
+            <h3>1. Discretion vs. False Alarms</h3>
+            <p>
+              Single triggers (e.g., 5x power-button press or phone-drop sensors) cause frequent false alarms in pockets or traffic, creating <strong>alert fatigue</strong> so contacts ignore real SOS alerts.
+            </p>
+          </div>
+          <div class="card card-red">
+            <h3>2. The "Coerced Cancel" Trap</h3>
+            <p>
+              Consumer apps display obvious SOS countdowns. If an attacker sees the screen and forces the victim to tap "Cancel" or disable sharing, the alert stops completely.
+            </p>
+          </div>
+          <div class="card card-red">
+            <h3>3. Context &amp; Dead-Zone Blindness</h3>
+            <p>
+              Sending a raw map pin gives guardians zero threat context (struggle vs. accidental tap), no nearby safe zones, and fails if cellular data drops briefly.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 2: COMPETITIVE MATRIX -->
+      <section>
+        <h2><span class="num-badge">2</span> Competitive Intelligence (Judge Q&amp;A Matrix)</h2>
+        <p>
+          <strong>Core Pitch Position:</strong> Google Personal Safety, Life360, and OK Alone are built for <em>accidents or missed timers</em>—they fail in a <em>hostile takeover</em> where an attacker watches the screen. KAVACH achieves <strong>100% baseline parity</strong> while solving coercion and discretion.
+        </p>
+        <table>
+          <thead>
+            <tr>
+              <th style="width: 17%;">Capability</th>
+              <th style="width: 19%;">Google Personal Safety</th>
+              <th style="width: 19%;">Life360</th>
+              <th style="width: 19%;">OK Alone</th>
+              <th class="highlight-col" style="width: 26%;">KAVACH // SilentPulse</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Baseline Parity</strong></td>
+              <td>Safety check, live GPS, battery %</td>
+              <td>Family circle, location sharing, manual SOS</td>
+              <td>Missed check-ins, escalation, responder ack</td>
+              <td class="highlight-cell">All included: Circle, Journey Check-in, Live GPS + Battery %, Responder Ack</td>
+            </tr>
+            <tr>
+              <td><strong>Discreet Trigger</strong></td>
+              <td>5x power button (pocket false triggers)</td>
+              <td>Unlock &amp; hold visible SOS button</td>
+              <td>Timer-based (slow in sudden attack)</td>
+              <td class="highlight-cell">3-Way Trigger: Motion spike + Hindi/EN voice codeword + Wearable tap</td>
+            </tr>
+            <tr>
+              <td><strong>False-Alarm Control</strong></td>
+              <td>Single-trigger countdown</td>
+              <td>Crash false positives on hard braking</td>
+              <td>Weak signal causes missed check-in alarms</td>
+              <td class="highlight-cell">On-Device Sensor Fusion: Motion + Acoustic verification (%)</td>
+            </tr>
+            <tr>
+              <td><strong>Anti-Coercion (Duress PIN)</strong></td>
+              <td><span class="tag-no">None</span> — attacker can cancel openly</td>
+              <td><span class="tag-no">None</span> — attacker can disable sharing</td>
+              <td>Worker-tier only; visible UI</td>
+              <td class="highlight-cell"><span class="tag-yes">Duress PIN (9999):</span> Shows "Cancelled ✓" while silently firing DURESS SOS</td>
+            </tr>
+            <tr>
+              <td><strong>Screen Camouflage</strong></td>
+              <td><span class="tag-no">None</span> — obvious emergency UI</td>
+              <td><span class="tag-no">None</span> — obvious map/SOS UI</td>
+              <td><span class="tag-no">None</span> — obvious check-in UI</td>
+              <td class="highlight-cell"><span class="tag-yes">Working Calculator Mode</span> with hidden emergency trigger sequence</td>
+            </tr>
+            <tr>
+              <td><strong>Dead-Zone Resilience</strong></td>
+              <td>Fails without active data</td>
+              <td>High battery drain + dead-zone gap</td>
+              <td>Missed check-in triggers false alarm</td>
+              <td class="highlight-cell">Offline Breadcrumb Queue: buffers GPS/events &amp; syncs on reconnect</td>
+            </tr>
+            <tr>
+              <td><strong>Guardian Context</strong></td>
+              <td>Location + battery %</td>
+              <td>Location + drive status</td>
+              <td>Check-in log + ack</td>
+              <td class="highlight-cell">War-Room: Trail, Safe Zones, 10s Audio Clip, AES-GCM Medical Brief</td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <!-- SECTION 3: END-TO-END WORKFLOW -->
+      <section>
+        <h2><span class="num-badge">3</span> End-to-End Emergency Pipeline (CV-P03-005 Flow)</h2>
+        <div class="pipeline">
+          <div class="step-box">
+            <div class="step-label">Stage 1</div>
+            <div class="step-title">Discreet Trigger</div>
+            <ul>
+              <li>Shake / struggle motion spike</li>
+              <li>Voice codeword: <code>"Bachao"</code> / <code>"Help"</code></li>
+              <li>Smartwatch double-tap simulator</li>
+              <li>Secret Calculator code (<code>911=</code>)</li>
+            </ul>
+          </div>
+          <div class="step-box step-warn">
+            <div class="step-label">Stage 2</div>
+            <div class="step-title">Sensor Fusion Verify</div>
+            <ul>
+              <li>Live G-force magnitude &amp; jerk</li>
+              <li>Mic dB &amp; distress pitch waveform</li>
+              <li>Threat Confidence Score (0–100%)</li>
+              <li>Drops without audio = suppressed</li>
+            </ul>
+          </div>
+          <div class="step-box step-red">
+            <div class="step-label">Stage 3</div>
+            <div class="step-title">8s Stealth Countdown</div>
+            <ul>
+              <li><strong>Safe PIN (1234):</strong> Genuine cancel</li>
+              <li><strong>Duress PIN (9999):</strong> Fake "Cancelled ✓" + Calculator UI + silent <code>DURESS_COERCED</code> SOS</li>
+              <li>Auto-fires if timer hits 0</li>
+            </ul>
+          </div>
+          <div class="step-box step-green">
+            <div class="step-label">Stage 4</div>
+            <div class="step-title">Guardian War-Room</div>
+            <ul>
+              <li>Live <code>/track/:alertId</code> map trail</li>
+              <li>Nearby Safe Zones + Battery %</li>
+              <li>10s consent audio evidence clip</li>
+              <li>Responder Ack ("On My Way")</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 4: MODULE SPECS -->
+      <section>
+        <h2><span class="num-badge">4</span> Detailed Product Modules &amp; Challenge Compliance</h2>
+        <div class="grid-2">
+          <div class="card card-accent">
+            <h3>A. Victim Companion App (Mobile-First PWA)</h3>
+            <ul>
+              <li><strong>Consent Onboarding:</strong> Explicit user permissions for Location, Microphone, Motion Sensors, and Audio Evidence Recording.</li>
+              <li><strong>Live Verification Radar:</strong> Real-time Accelerometer chart + Microphone dB bars + Confidence Score gauge.</li>
+              <li><strong>Stealth Countdown &amp; Duress PIN:</strong> 8-second grace window distinguishing false alarms (<code>1234</code>) from coerced cancellation (<code>9999</code>).</li>
+              <li><strong>Working Calculator Camouflage:</strong> Functional math calculator that hides all SOS UI while keeping live GPS/audio active.</li>
+              <li><strong>Journey Check-In ("Safe Arrival Guard"):</strong> Custom trip ETA (plus 15s Demo Mode); missed check-in triggers automatic escalation.</li>
+              <li><strong>Encrypted Safety Vault (<code>AES-GCM</code>):</strong> Safety Circle contacts and Medical Notes (blood group, allergies) encrypted locally via Web Crypto API.</li>
+            </ul>
+          </div>
+          <div class="card card-emerald">
+            <h3>B. Guardian Live War-Room (<code>/track/:alertId</code>)</h3>
+            <ul>
+              <li><strong>Real-Time Map &amp; Safe Zones:</strong> Leaflet/OpenStreetMap live victim marker, breadcrumb trail, and nearby Safe Zones (Police, Metro, Hospitals).</li>
+              <li><strong>Threat Telemetry Card:</strong> Shows exact trigger source (e.g., <em>Motion + Audio 88%</em> or <em>DURESS PIN COERCED</em>) and device battery %.</li>
+              <li><strong>Consent Audio Evidence Player:</strong> Plays the 8–10s audio buffer captured upon SOS activation.</li>
+              <li><strong>Unlocked Medical Brief:</strong> Displays blood group, allergies, and emergency notes decrypted for active SOS only.</li>
+              <li><strong>Responder Acknowledgement:</strong> Guardian taps <em>"Acknowledge — I'm Responding"</em>, syncing status back in real time.</li>
+              <li><strong>Simulated Dispatch Feed:</strong> Formatted mock SMS/WhatsApp message log + shareable tracking URL.</li>
+            </ul>
+          </div>
+        </div>
+        <div class="callout">
+          <strong>Challenge Brief Coverage (CV-P03-005):</strong> Covers <strong>7/7 Core MVPs</strong> (Discreet trigger, On-device verification, Countdown &amp; cancel, SOS + location link, Safety circle, Journey check-in, Emergency notes) AND <strong>4 Optional Enhancements</strong> (Consent audio evidence, Hindi/EN regional voice trigger, Smartwatch tap widget, Safe-zone maps).
+        </div>
+      </section>
+
+      <!-- SECTION 5: TECH STACK & TEAM PLAN -->
+      <section>
+        <h2><span class="num-badge">5</span> Tech Stack &amp; 6-Hour Execution Roadmap</h2>
+        <div class="grid-2" style="margin-bottom: 12px;">
+          <div class="card">
+            <h3>Frontend &amp; Device APIs</h3>
+            <p>React + Vite + Tailwind CSS + Framer Motion + Leaflet Maps. Uses browser-native <code>DeviceMotionEvent</code>, <code>Web Audio API</code>, <code>Web Speech API</code>, <code>MediaRecorder</code>, <code>Geolocation API</code>, and <code>Web Crypto API (AES-GCM)</code>.</p>
+          </div>
+          <div class="card">
+            <h3>Backend &amp; Multi-Device Sync</h3>
+            <p>Node.js + Express + WebSockets (<code>ws</code>) for sub-second sync between the Victim's phone and Guardian's phone/laptop. Includes offline event-queue replay and simulated SMS payload generation.</p>
+          </div>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th style="width: 15%;">Time Window</th>
+              <th style="width: 24%;">Milestone</th>
+              <th style="width: 23%;">Owner</th>
+              <th style="width: 38%;">Concrete Deliverable</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>0:00 – 0:45</strong></td>
+              <td>Foundation &amp; Security</td>
+              <td>Backend + Frontend</td>
+              <td>Express + WS server, Vite + Tailwind shell, Consent modal, <code>AES-GCM</code> vault</td>
+            </tr>
+            <tr>
+              <td><strong>0:45 – 2:15</strong></td>
+              <td>Triggers &amp; Sensor Fusion</td>
+              <td>Frontend + Sensors</td>
+              <td>Shake/motion spike, live mic waveform, EN/HI voice trigger, Threat Fusion gauge</td>
+            </tr>
+            <tr>
+              <td><strong>2:15 – 3:30</strong></td>
+              <td>Anti-Coercion &amp; Flows</td>
+              <td>Frontend</td>
+              <td>8s Countdown, Safe vs. Duress PIN, Working Calculator Camouflage, Journey Check-in</td>
+            </tr>
+            <tr>
+              <td><strong>3:30 – 4:45</strong></td>
+              <td>Guardian War-Room</td>
+              <td>Backend + Frontend</td>
+              <td><code>/track/:alertId</code> map + Safe Zones, audio clip playback, Responder Ack, offline queue</td>
+            </tr>
+            <tr>
+              <td><strong>4:45 – 5:30</strong></td>
+              <td>2-Device Mobile QA</td>
+              <td>Full Team</td>
+              <td>Test on Victim phone + Guardian device, indoor GPS fallback, verify <code>SIMULATED</code> labels</td>
+            </tr>
+            <tr>
+              <td><strong>5:30 – 6:00</strong></td>
+              <td>Pitch &amp; Demo Rehearsal</td>
+              <td>Full Team</td>
+              <td>2-minute live walkthrough drill + competitive Q&amp;A prep</td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <!-- SECTION 6: LIVE DEMO SCRIPT -->
+      <section>
+        <h2><span class="num-badge">6</span> Winning 2-Minute Live Demo Script</h2>
+        <div class="demo-step">
+          <span class="demo-time">0:00 – 0:15</span>
+          <div><strong>The Hook:</strong> Contrast Google Personal Safety / Life360 (built for crashes &amp; timers) with hostile situations where unlocking a phone or tapping SOS alerts the attacker.</div>
+        </div>
+        <div class="demo-step">
+          <span class="demo-time">0:15 – 0:45</span>
+          <div><strong>Trigger &amp; False-Alarm Control:</strong> Trigger a casual drop → show <em>False Alarm Suppressed</em>. Then shake + speak <code>"Bachao"</code> → show Motion + Audio Fusion verifying real distress.</div>
+        </div>
+        <div class="demo-step">
+          <span class="demo-time">0:45 – 1:15</span>
+          <div><strong>The WOW Moment (Duress PIN + Camouflage):</strong> Enter Safe PIN (<code>1234</code>) first to prove cancel works. Re-trigger and enter <strong>Duress PIN (<code>9999</code>)</strong> → phone displays <em>"Cancelled ✓"</em> and transforms into a <strong>working Calculator</strong>.</div>
+        </div>
+        <div class="demo-step">
+          <span class="demo-time">1:15 – 1:45</span>
+          <div><strong>Guardian Live War-Room:</strong> Switch to teammate's phone/projector. Show the <code>DURESS_COERCED</code> alert, live GPS trail, Safe Zones, battery %, encrypted medical card, 10s audio clip, and click <strong>"Acknowledge — On My Way"</strong>.</div>
+        </div>
+        <div class="demo-step">
+          <span class="demo-time">1:45 – 2:00</span>
+          <div><strong>Journey Check-In &amp; Compliance:</strong> Start a quick trip, tap <em>"Mark Safe Arrival"</em>, and highlight <code>AES-GCM</code> encryption, explicit consent, and strict simulated-only dispatch.</div>
+        </div>
+      </section>
+
+      <div class="footer">
+        <span>KAVACH // SilentPulse — Code Variant Protocol 03 (CV-P03-005)</span>
+        <span>Team Alignment &amp; Architecture Blueprint • Simulated Prototype</span>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

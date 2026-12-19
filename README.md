@@ -1,0 +1,52 @@
+# AEGIS // SilentPulse — Silent Emergency Safety Companion
+
+**Hackathon:** Code Variant — *Protocol 03: Hostile Takeover* (Challenge ID: `CV-P03-005`)  
+**Team:** Team Hashing Protocol 3
+
+> **Safety & Compliance Notice:** This is a hackathon prototype built strictly for demonstration with consenting test contacts and simulated dispatch. It **never** dials `112`, `911`, or any real emergency service.
+
+---
+
+## Core Capabilities
+
+- **3-Step Guided Setup:** Consent & permissions → Profile, custom Safe/Duress PINs & Medical ID → Trusted Safety Circle setup before launching the shield.
+- **Discreet Multi-Modal Triggers:**
+  - Real `SensorManager` **3x Shake detection** with live G-force sparkline and **false-drop suppression**.
+  - **Hindi & English Voice Trigger** (`"Bachao"`, `"Madad"`, `"Help"`) with on-device acoustic shout fallback.
+  - **Hold for SOS** tactile 1-second press-and-hold trigger.
+- **Anti-Coercion Duress PIN & Calculator Disguise:**
+  - **Safe PIN** genuinely cancels a false alarm.
+  - **Duress PIN** displays `"Alert Cancelled ✓"` and switches into a **working Calculator**, while silently firing a `DURESS_COERCED` SOS.
+  - Secret calculator trigger (`911=`) fires silent SOS; triple-tap `"Calculator"` header or `<SafePIN>=` exits disguise.
+- **Journey Check-In:** Interactive route view, live ETA + `+10 min` extension, `"I've arrived"`, and automatic countdown if ETA is missed.
+- **Guardian Mode & 10-Second Backup Escalation:**
+  - Live route map card, `"I am responding"` accountability button, explicit `Response ≠ Safety Confirmed` rule, **10-second SLA auto-escalation** to Backup Guardian, attached Medical ID, 8-sec consent audio clip playback, real dialer `Call Test`, `Test SMS`, and phone notification preview.
+- **Local Privacy Vault:** Contacts, PINs, and Medical Notes encrypted locally using **AndroidKeyStore AES-256-GCM**.
+
+---
+
+## Repository Structure
+
+```text
+├── AEGIS-Android/                  # Native Android Studio project (Kotlin + Jetpack Compose)
+├── AEGIS-Backend/                  # Node.js live tracking server (/alert, /location, /track/:id)
+├── AEGIS-SilentPulse.apk           # Pre-built debug APK for quick Android installation
+├── KAVACH_SilentPulse_Blueprint.md # Product & architecture blueprint
+└── KAVACH_SilentPulse_Blueprint.pdf
+```
+
+---
+
+## Quick Start
+
+### 1. Native Android App (`AEGIS-Android/`)
+1. Open the **`AEGIS-Android`** subfolder directly in **Android Studio** (`File → Open → AEGIS-Android`).
+2. Connect an Android phone via USB (with USB Debugging ON) or Wireless Debugging.
+3. Click **▶ Run** *(or install the pre-built `AEGIS-SilentPulse.apk` directly on Android)*.
+
+### 2. Optional 2-Device Live Web Map (`AEGIS-Backend/`)
+```bash
+cd AEGIS-Backend
+node server.js
+```
+Enter your laptop's LAN IP in the app's **Profile → 2-Device Live War-Room Sync (Port 3001)** to stream live SOS alerts and GPS breadcrumbs to `http://localhost:3001/track/<alertId>`.

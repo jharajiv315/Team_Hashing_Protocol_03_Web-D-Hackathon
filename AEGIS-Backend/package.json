@@ -1,0 +1,9 @@
+{
+  "name": "aegis-live-tracking-backend",
+  "version": "1.0.0",
+  "description": "AEGIS Silent Safety Companion - Live Guardian Tracking Server (/alert, /location, /journey, /track/:id)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  }
+}

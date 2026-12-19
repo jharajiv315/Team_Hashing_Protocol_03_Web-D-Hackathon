@@ -1,0 +1,16 @@
+# IDE & OS
+.idea/
+.DS_Store
+*.iml
+
+# Android / Gradle build outputs
+**/.gradle/
+**/.kotlin/
+**/build/
+local.properties
+*.hprof
+captures/
+
+# Node.js
+node_modules/
+npm-debug.log*
