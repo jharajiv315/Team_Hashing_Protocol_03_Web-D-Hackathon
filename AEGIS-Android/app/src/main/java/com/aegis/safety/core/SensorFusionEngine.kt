@@ -29,7 +29,8 @@ import kotlin.math.sqrt
  * On-device multi-modal distress verification engine:
  * 1. Real Accelerometer (SensorManager) detecting 3x intentional shakes vs single casual drop.
  * 2. Real Microphone RMS amplitude (AudioRecord) measuring ambient distress sound.
- * 3. Hindi/English Voice Keyword detector ("Bachao", "Madad", "Help", "Aegis") with acoustic shout fallback.
+ * 3. Hindi + English Voice Keyword detector ("Bachao", "बचाओ", "Madad", "मदद", "Help", "Aegis")
+ *    that pauses AudioRecord while SpeechRecognizer holds the MIC, and falls back to acoustic shout detection if offline.
  */
 class SensorFusionEngine(
     private val context: Context,
@@ -48,6 +49,7 @@ class SensorFusionEngine(
     private var audioJob: Job? = null
     private var speechRecognizer: SpeechRecognizer? = null
     private var voiceRequestedActive = false
+    private var acousticFallbackMode = false
     private var loudAudioStreak = 0
 
     private val shakeTimestamps = ArrayDeque<Long>()
@@ -58,7 +60,8 @@ class SensorFusionEngine(
     private var lastDropWarningMs = 0L
 
     private val distressKeywords = listOf(
-        "bachao", "bachaao", "bacha", "madad", "help", "chhodo", "chodo", "aegis", "emergency", "save"
+        "bachao", "bachaao", "bacha", "bachav", "madad", "help", "chhodo", "chodo", "aegis", "emergency", "save me",
+        "बचाओ", "बचाव", "मदद", "हेल्प", "छोड़ो", "रोको"
     )
 
     fun startMotionMonitoring() {
@@ -75,6 +78,9 @@ class SensorFusionEngine(
 
     fun startAudioMonitoring() {
         if (audioJob != null) return
+        // Do not hold MIC via AudioRecord while SpeechRecognizer actively holds it
+        if (voiceRequestedActive && !acousticFallbackMode) return
+
         val hasPerm = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
             PackageManager.PERMISSION_GRANTED
         if (!hasPerm) return
@@ -119,11 +125,11 @@ class SensorFusionEngine(
                             sumSq += s * s
                         }
                         val rms = sqrt(sumSq / read)
-                        val normalized = (rms / 7500.0).toFloat().coerceIn(0.05f, 1.0f)
-                        currentAudioLevel = currentAudioLevel * 0.55f + normalized * 0.45f
+                        val normalized = (rms / 6500.0).toFloat().coerceIn(0.05f, 1.0f)
+                        currentAudioLevel = currentAudioLevel * 0.50f + normalized * 0.50f
 
-                        // Acoustic shout backup if voice mode is armed and user shouts loudly ("BACHAO!")
-                        if (voiceRequestedActive && currentAudioLevel > 0.62f) {
+                        // Acoustic distress trigger when in fallback mode
+                        if (voiceRequestedActive && acousticFallbackMode && currentAudioLevel > 0.45f) {
                             loudAudioStreak++
                             if (loudAudioStreak >= 3) {
                                 loudAudioStreak = 0
@@ -131,8 +137,9 @@ class SensorFusionEngine(
                                 if (now - lastTriggerMs > 4500L) {
                                     lastTriggerMs = now
                                     voiceRequestedActive = false
+                                    acousticFallbackMode = false
                                     onKeywordDetected("loud_shout")
-                                    onVoiceStatus("Loud distress sound verified!", false)
+                                    onVoiceStatus("Vocal distress detected ✓", false)
                                     onDistressVerified("Voice / Loud Distress Shout Detected", 90)
                                 }
                             }
@@ -143,7 +150,7 @@ class SensorFusionEngine(
                         val conf = computeFusionScore(currentGForce, currentAudioLevel, shakeTimestamps.size)
                         onTelemetry(currentGForce, currentAudioLevel, conf)
                     }
-                    delay(140)
+                    delay(120)
                 }
             } catch (_: Exception) {
             } finally {
@@ -163,35 +170,55 @@ class SensorFusionEngine(
             PackageManager.PERMISSION_GRANTED
         if (!hasPerm) {
             voiceRequestedActive = false
-            onVoiceStatus("Microphone permission required for voice trigger.", false)
+            onVoiceStatus("Microphone permission required — allow Mic in Permissions.", false)
             return
         }
+
         voiceRequestedActive = true
         loudAudioStreak = 0
 
         if (!SpeechRecognizer.isRecognitionAvailable(context)) {
-            onVoiceStatus("Speech service unavailable — Acoustic Shout Backup Armed (speak loudly: \"Bachao!\")", true)
+            switchToAcousticFallback("Speech service unavailable — Shout \"BACHAO!\" or \"HELP!\" loudly")
             return
         }
 
-        onVoiceStatus("Listening (Hindi & English): Say \"Bachao\", \"Madad\", or \"Help\"...", true)
+        // Release AudioRecord first so SpeechRecognizer gets exclusive MIC access!
+        acousticFallbackMode = false
+        stopAudioMonitoring()
+        onVoiceStatus("Listening: Say \"Bachao\", \"Madad\", or \"Help\"...", true)
         launchRecognizerSession()
     }
 
-    private fun launchRecognizerSession() {
-        if (!voiceRequestedActive) return
+    private fun switchToAcousticFallback(message: String) {
+        acousticFallbackMode = true
         scope.launch(Dispatchers.Main) {
+            runCatching {
+                speechRecognizer?.destroy()
+                speechRecognizer = null
+            }
+            startAudioMonitoring()
+            onVoiceStatus(message, true)
+        }
+    }
+
+    private fun launchRecognizerSession() {
+        if (!voiceRequestedActive || acousticFallbackMode) return
+        scope.launch(Dispatchers.Main) {
+            delay(180) // brief settle after AudioRecord release
+            if (!voiceRequestedActive || acousticFallbackMode) return@launch
             runCatching {
                 speechRecognizer?.destroy()
                 speechRecognizer = SpeechRecognizer.createSpeechRecognizer(context).apply {
                     setRecognitionListener(object : RecognitionListener {
                         override fun onReadyForSpeech(params: Bundle?) {
-                            onVoiceStatus("Mic ready — say \"Bachao\" or \"Help\" now", true)
+                            onVoiceStatus("Mic Active — Say \"Bachao\" or \"Help\" now", true)
                         }
                         override fun onBeginningOfSpeech() {}
                         override fun onRmsChanged(rmsdB: Float) {
                             val norm = ((rmsdB + 2f) / 11f).coerceIn(0.08f, 1f)
                             currentAudioLevel = norm
+                            val conf = computeFusionScore(currentGForce, currentAudioLevel, shakeTimestamps.size)
+                            onTelemetry(currentGForce, currentAudioLevel, conf)
                         }
                         override fun onBufferReceived(buffer: ByteArray?) {}
                         override fun onEndOfSpeech() {}
@@ -200,13 +227,12 @@ class SensorFusionEngine(
                             if (error == SpeechRecognizer.ERROR_NO_MATCH ||
                                 error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT
                             ) {
-                                // Keep listening continuously while armed
                                 scope.launch {
-                                    delay(350)
+                                    delay(250)
                                     launchRecognizerSession()
                                 }
                             } else {
-                                onVoiceStatus("Acoustic Shout Mode active (speak loudly \"Bachao!\")", true)
+                                switchToAcousticFallback("Offline Voice Mode (code $error) — Shout \"BACHAO!\" loudly")
                             }
                         }
                         override fun onResults(results: Bundle?) {
@@ -214,10 +240,10 @@ class SensorFusionEngine(
                             val matched = checkKeywords(matches)
                             if (!matched && voiceRequestedActive) {
                                 if (matches.isNotEmpty()) {
-                                    onVoiceStatus("Heard \"${matches.first()}\" — still listening...", true)
+                                    onVoiceStatus("Heard \"${matches.first()}\" — keep saying \"Bachao\" / \"Help\"", true)
                                 }
                                 scope.launch {
-                                    delay(250)
+                                    delay(220)
                                     launchRecognizerSession()
                                 }
                             }
@@ -234,29 +260,29 @@ class SensorFusionEngine(
                 }
                 val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                     putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                    putExtra(RecognizerIntent.EXTRA_LANGUAGE, "hi-IN")
-                    putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "hi-IN")
-                    putExtra(RecognizerIntent.EXTRA_ONLY_RETURN_LANGUAGE_PREFERENCE, false)
+                    putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-IN")
                     putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
                     putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
                 }
                 speechRecognizer?.startListening(intent)
             }.onFailure {
-                onVoiceStatus("Acoustic Shout Mode active (speak loudly \"Bachao!\")", true)
+                switchToAcousticFallback("Acoustic Shout Mode active — Shout \"BACHAO!\" loudly")
             }
         }
     }
 
     fun stopVoiceKeywordListening() {
         voiceRequestedActive = false
+        acousticFallbackMode = false
         loudAudioStreak = 0
-        onVoiceStatus("Tap Voice Trigger & say \"Bachao\" or \"Help\"", false)
+        onVoiceStatus("Tap Voice Guard & say \"Bachao\" or \"Help\"", false)
         scope.launch(Dispatchers.Main) {
             runCatching {
                 speechRecognizer?.stopListening()
                 speechRecognizer?.destroy()
                 speechRecognizer = null
             }
+            startAudioMonitoring()
         }
     }
 
@@ -268,8 +294,17 @@ class SensorFusionEngine(
             if (now - lastTriggerMs > 4000) {
                 lastTriggerMs = now
                 voiceRequestedActive = false
+                acousticFallbackMode = false
                 onKeywordDetected(hit)
-                onVoiceStatus("Matched keyword: \"$hit\" ✓", false)
+                onVoiceStatus("Matched \"$hit\" ✓", false)
+                scope.launch(Dispatchers.Main) {
+                    runCatching {
+                        speechRecognizer?.stopListening()
+                        speechRecognizer?.destroy()
+                        speechRecognizer = null
+                    }
+                    startAudioMonitoring()
+                }
                 onDistressVerified("Voice Keyword \"$hit\" Detected", 93)
                 return true
             }

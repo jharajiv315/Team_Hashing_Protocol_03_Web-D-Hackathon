@@ -10,6 +10,8 @@
 local.properties
 *.hprof
 captures/
+*.jks
+*.keystore
 
 # Node.js
 node_modules/

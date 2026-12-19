@@ -251,18 +251,18 @@ class AegisViewModel(application: Application) : AndroidViewModel(application) {
                 alertStatus = AlertStatus.COUNTDOWN,
                 triggerReason = reason,
                 threatConfidence = confidence,
-                countdownSeconds = 7,
-                countdownTotalSeconds = 7,
+                countdownSeconds = 5,
+                countdownTotalSeconds = 5,
                 showPinSheet = false,
                 pinInput = "",
                 pinFeedback = "",
                 disguiseFakeCancelledBanner = false,
-                logs = prependLog(it.logs, "Possible Distress ($confidence%)", "$reason — 7s silent countdown started", "WARN")
+                logs = prependLog(it.logs, "Possible Distress ($confidence%)", "$reason — 5s silent countdown started", "WARN")
             )
         }
 
         countdownJob = viewModelScope.launch {
-            for (sec in 6 downTo 0) {
+            for (sec in 4 downTo 0) {
                 delay(1000L)
                 if (_uiState.value.alertStatus != AlertStatus.COUNTDOWN) return@launch
                 if (sec > 0) {
@@ -383,21 +383,51 @@ class AegisViewModel(application: Application) : AndroidViewModel(application) {
         val med = stateSnap.medicalNotes
 
         val smsPayload = buildString {
-            append("[AEGIS ALERT] ${stateSnap.userName} is NOT SAFE and needs help! ")
-            if (isDuress) append("[URGENT: DURESS COERCED] ")
-            append("Live Location: $mapsUrl ")
-            append("| Battery: ${firstPoint.batteryPct}% ")
-            append("| Medical: Blood ${med.bloodGroup}, Allergies: ${med.allergies}, Meds: ${med.medications}.")
+            append("${stateSnap.userName} is not safe! ")
+            if (isDuress) append("(DURESS) ")
+            append("Location: $mapsUrl ")
+            append("| Bat:${firstPoint.batteryPct}% ")
+            append("| Blood:${med.bloodGroup}, Allergy:${med.allergies}")
         }
 
-        // Fire real Android notification so prototype user sees incoming alert message on phone
+        val realTarget = SmsDispatcher.firstRealContact(stateSnap.contacts)
+        val recipientLabel = realTarget?.name ?: primary?.name ?: "Trusted Contact"
+
+        // Discreet confirmation notification on sender's phone: "Alert sent to <Name>"
         AegisNotificationHelper.showPrototypeAlertNotification(
             context = appContext,
-            userName = stateSnap.userName,
-            recipientName = primary?.name ?: "Trusted Contact",
-            locationUrl = mapsUrl,
+            recipientName = recipientLabel,
             isDuress = isDuress
         )
+
+        // Try automatic background carrier SMS if this is the USB Auto-SMS build with SEND_SMS granted
+        val autoSmsAttempted = SmsDispatcher.tryAutoSendSmsIfPermitted(
+            context = appContext,
+            contacts = stateSnap.contacts,
+            message = smsPayload
+        ) { contactName, phone, result, success ->
+            val label = if (phone.isNotBlank()) "$contactName ($phone): $result" else result
+            _uiState.update { st ->
+                st.copy(
+                    smsDeliveryStatus = label,
+                    logs = prependLog(st.logs, if (success) "Auto-SMS Sent" else "SMS Status", label, if (success) "SAFE" else "WARN")
+                )
+            }
+        }
+
+        val dispatchNote = when {
+            autoSmsAttempted -> "Auto-sending SMS in background to ${realTarget?.name ?: "contacts"}..."
+            realTarget != null -> "Play-Safe Mode: Notification & War-Room active. Tap WhatsApp or SMS below for ${realTarget.name}."
+            else -> "Add your friend's real phone number in Safety Circle (+ Add Number)."
+        }
+
+        _uiState.update {
+            it.copy(
+                smsDeliveryStatus = dispatchNote,
+                activeTab = if (isDuress) it.activeTab else AppTab.CIRCLE,
+                circleShowGuardianView = true
+            )
+        }
 
         _uiState.update {
             it.copy(

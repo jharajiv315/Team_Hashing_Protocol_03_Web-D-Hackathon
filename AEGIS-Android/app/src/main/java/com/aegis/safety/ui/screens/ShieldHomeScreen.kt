@@ -218,19 +218,52 @@ fun ShieldHomeScreen(
                 textAlign = TextAlign.Center
             )
             Spacer(modifier = Modifier.height(8.dp))
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(999.dp))
-                    .background(AegisColors.BgSoft)
-                    .border(1.dp, AegisColors.BorderSubtle, RoundedCornerShape(999.dp))
-                    .clickable { onToggleSensorSheet(true) }
-                    .padding(horizontal = 12.dp, vertical = 5.dp)
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(AegisColors.BgSoft)
+                        .border(1.dp, AegisColors.BorderSubtle, RoundedCornerShape(999.dp))
+                        .clickable { onToggleSensorSheet(true) }
+                        .padding(horizontal = 11.dp, vertical = 5.dp)
+                ) {
+                    Text(
+                        text = "Sensors: ${String.format(Locale.US, "%.1f", state.motionGForce)}G ▾",
+                        fontSize = 11.sp,
+                        color = AegisColors.PrimaryNavy,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(if (state.voiceListeningActive) AegisColors.RoseBtnBg else AegisColors.BgSoft)
+                        .border(
+                            1.dp,
+                            if (state.voiceListeningActive) AegisColors.SosRed else AegisColors.BorderSubtle,
+                            RoundedCornerShape(999.dp)
+                        )
+                        .clickable { onToggleVoice() }
+                        .padding(horizontal = 11.dp, vertical = 5.dp)
+                ) {
+                    Text(
+                        text = if (state.voiceListeningActive) "Voice: ON (Say Bachao)" else "Voice Guard: OFF",
+                        fontSize = 11.sp,
+                        color = if (state.voiceListeningActive) AegisColors.SosRed else AegisColors.TextSecondary,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
+            if (state.voiceListeningActive) {
+                Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "Sensors: ${String.format(Locale.US, "%.1f", state.motionGForce)}G • Voice & Demo Controls ▾",
+                    text = state.voiceStatusText,
                     fontSize = 11.sp,
-                    color = AegisColors.PrimaryNavy,
-                    fontWeight = FontWeight.Medium
+                    color = AegisColors.SosRed,
+                    textAlign = TextAlign.Center
                 )
             }
         }

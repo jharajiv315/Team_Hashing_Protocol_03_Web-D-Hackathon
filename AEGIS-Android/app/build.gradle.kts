@@ -13,14 +13,39 @@ android {
         applicationId = "com.aegis.safety"
         minSdk = 26
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 4
+        versionName = "1.3"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    flavorDimensions += "mode"
+    productFlavors {
+        create("playSafe") {
+            dimension = "mode"
+            isDefault = true
+        }
+        create("usbAutoSms") {
+            dimension = "mode"
+        }
+    }
+
+    signingConfigs {
+        create("release") {
+            val ksFile = file("aegis-release.jks")
+            if (ksFile.exists()) {
+                storeFile = ksFile
+                storePassword = "aegis2026safe"
+                keyAlias = "aegis"
+                keyPassword = "aegis2026safe"
+            }
+        }
+    }
+
     buildTypes {
         release {
+            isDebuggable = false
+            signingConfig = signingConfigs.getByName("release")
             optimization {
                 enable = false
             }

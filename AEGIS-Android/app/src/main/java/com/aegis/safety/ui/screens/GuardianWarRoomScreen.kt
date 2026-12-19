@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -21,7 +22,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -48,6 +51,7 @@ import com.aegis.safety.core.AegisNotificationHelper
 import com.aegis.safety.core.AegisUiState
 import com.aegis.safety.core.AlertStatus
 import com.aegis.safety.core.ContactRole
+import com.aegis.safety.core.SmsDispatcher
 import com.aegis.safety.ui.theme.AegisColors
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -140,6 +144,7 @@ fun CircleAndGuardianScreen(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SafetyCircleManagerView(
     state: AegisUiState,
@@ -147,10 +152,11 @@ private fun SafetyCircleManagerView(
     onDeleteContact: (String) -> Unit
 ) {
     val context = LocalContext.current
+    var showAddSheet by remember { mutableStateOf(false) }
     var name by remember { mutableStateOf("") }
     var relation by remember { mutableStateOf("") }
     var phone by remember { mutableStateOf("") }
-    var selectedRole by remember { mutableStateOf(ContactRole.CIRCLE) }
+    var selectedRole by remember { mutableStateOf(ContactRole.PRIMARY) }
     var validationError by remember { mutableStateOf<String?>(null) }
 
     Column(
@@ -158,14 +164,28 @@ private fun SafetyCircleManagerView(
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp, vertical = 6.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text("Trusted Contacts (AES-256-GCM Encrypted)", style = MaterialTheme.typography.titleMedium)
-        Text(
-            text = "Add your team member's phone number below and tap Call or Test SMS to verify real reachability.",
-            fontSize = 12.sp,
-            color = AegisColors.TextMuted
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Trusted Contacts", style = MaterialTheme.typography.titleMedium)
+                Text("AES-256-GCM Encrypted Locally", fontSize = 11.sp, color = AegisColors.SafeEmerald)
+            }
+            Button(
+                onClick = {
+                    validationError = null
+                    showAddSheet = true
+                },
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = AegisColors.PrimaryNavy)
+            ) {
+                Text("+ Add Number", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }
 
         state.contacts.forEach { contact ->
             val roleColor = when (contact.role) {
@@ -208,7 +228,7 @@ private fun SafetyCircleManagerView(
                     }
                 }
 
-                // Real Dialer Call + Test SMS buttons for checking reachability
+                // Real Dialer Call + Test SMS + WhatsApp buttons for checking reachability
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     OutlinedButton(
                         onClick = {
@@ -218,80 +238,119 @@ private fun SafetyCircleManagerView(
                         modifier = Modifier.weight(1f),
                         shape = RoundedCornerShape(10.dp)
                     ) {
-                        Text("Call Test", fontSize = 12.sp, color = AegisColors.PrimaryNavy, fontWeight = FontWeight.SemiBold)
+                        Text("Call", fontSize = 12.sp, color = AegisColors.PrimaryNavy, fontWeight = FontWeight.SemiBold)
                     }
                     OutlinedButton(
                         onClick = {
                             val smsBody = state.simulatedSmsText.ifBlank {
-                                "AEGIS Test Alert from ${state.userName}. Checking emergency contact reachability."
+                                "${state.userName} is testing AEGIS safety alert reachability."
                             }
-                            val smsIntent = Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:${contact.phone}")).apply {
-                                putExtra("sms_body", smsBody)
-                            }
-                            runCatching { context.startActivity(smsIntent) }
+                            SmsDispatcher.openSmsComposer(context, contact.phone, smsBody)
                         },
                         modifier = Modifier.weight(1f),
                         shape = RoundedCornerShape(10.dp)
                     ) {
-                        Text("Test SMS", fontSize = 12.sp, color = AegisColors.MintIcon, fontWeight = FontWeight.SemiBold)
+                        Text("SMS", fontSize = 12.sp, color = AegisColors.MintIcon, fontWeight = FontWeight.SemiBold)
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            val body = state.simulatedSmsText.ifBlank {
+                                "${state.userName} is testing AEGIS safety alert reachability."
+                            }
+                            SmsDispatcher.openWhatsAppMessage(context, contact.phone, body)
+                        },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Text("WhatsApp", fontSize = 11.sp, color = AegisColors.MintIcon, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
         }
 
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
-                .background(AegisColors.BgSoft)
-                .border(1.dp, AegisColors.BorderSubtle, RoundedCornerShape(16.dp))
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+        Spacer(modifier = Modifier.height(16.dp))
+    }
+
+    // Clean Keyboard-Aware Bottom Sheet so typing a phone number never gets covered!
+    if (showAddSheet) {
+        ModalBottomSheet(
+            onDismissRequest = { showAddSheet = false },
+            containerColor = AegisColors.BgCanvas
         ) {
-            Text("Add Trusted Contact", style = MaterialTheme.typography.titleMedium)
-            OutlinedTextField(value = name, onValueChange = { name = it; validationError = null }, label = { Text("Name") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(value = relation, onValueChange = { relation = it }, label = { Text("Relation") }, modifier = Modifier.weight(1f), singleLine = true)
-                OutlinedTextField(value = phone, onValueChange = { phone = it; validationError = null }, label = { Text("Phone (+91...)") }, modifier = Modifier.weight(1.2f), singleLine = true)
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                ContactRole.entries.forEach { role ->
-                    val active = role == selectedRole
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(if (active) AegisColors.PrimaryNavy else Color.White)
-                            .border(1.dp, AegisColors.BorderSubtle, RoundedCornerShape(10.dp))
-                            .clickable { selectedRole = role }
-                            .padding(vertical = 8.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(role.name, fontSize = 11.sp, color = if (active) Color.White else AegisColors.TextMuted, fontWeight = FontWeight.SemiBold)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .imePadding()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text("Add Trusted Contact", style = MaterialTheme.typography.titleMedium)
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it; validationError = null },
+                    label = { Text("Name (e.g., Aryan)") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = relation,
+                        onValueChange = { relation = it },
+                        label = { Text("Relation") },
+                        modifier = Modifier.weight(1f),
+                        singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = phone,
+                        onValueChange = { phone = it; validationError = null },
+                        label = { Text("Phone (+91...)") },
+                        modifier = Modifier.weight(1.3f),
+                        singleLine = true
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    ContactRole.entries.forEach { role ->
+                        val active = role == selectedRole
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(if (active) AegisColors.PrimaryNavy else AegisColors.SurfaceCard)
+                                .border(1.dp, AegisColors.BorderSubtle, RoundedCornerShape(10.dp))
+                                .clickable { selectedRole = role }
+                                .padding(vertical = 8.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(role.name, fontSize = 11.sp, color = if (active) Color.White else AegisColors.TextMuted, fontWeight = FontWeight.SemiBold)
+                        }
                     }
                 }
-            }
-            if (validationError != null) {
-                Text(validationError!!, fontSize = 12.sp, color = AegisColors.SosRed)
-            }
-            Button(
-                onClick = {
-                    val err = onAddContact(name, relation, phone, selectedRole)
-                    validationError = err
-                    if (err == null) {
-                        name = ""
-                        relation = ""
-                        phone = ""
-                    }
-                },
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = AegisColors.PrimaryNavy)
-            ) {
-                Text("Add to Safety Circle", color = Color.White)
+                if (validationError != null) {
+                    Text(validationError!!, fontSize = 12.sp, color = AegisColors.SosRed)
+                }
+                Button(
+                    onClick = {
+                        val err = onAddContact(name, relation, phone, selectedRole)
+                        validationError = err
+                        if (err == null) {
+                            name = ""
+                            relation = ""
+                            phone = ""
+                            showAddSheet = false
+                        }
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = AegisColors.PrimaryNavy)
+                ) {
+                    Text("Save Contact", color = Color.White, fontWeight = FontWeight.SemiBold)
+                }
+                Spacer(modifier = Modifier.height(16.dp))
             }
         }
-        Spacer(modifier = Modifier.height(16.dp))
     }
 }
 
@@ -502,6 +561,25 @@ private fun GuardianWarRoomContent(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text("SOS Dispatch & Real Contact Actions", style = MaterialTheme.typography.titleMedium)
+                if (state.smsDeliveryStatus.isNotBlank()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(
+                                if (state.smsDeliveryStatus.contains("✓")) AegisColors.MintCardBg
+                                else Color(0xFFFEF3C7)
+                            )
+                            .padding(8.dp)
+                    ) {
+                        Text(
+                            text = state.smsDeliveryStatus,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (state.smsDeliveryStatus.contains("✓")) AegisColors.MintIcon else Color(0xFF92400E)
+                        )
+                    }
+                }
                 if (state.simulatedSmsText.isNotBlank()) {
                     Text(
                         text = state.simulatedSmsText,
@@ -514,26 +592,23 @@ private fun GuardianWarRoomContent(
                             .background(Color.White)
                             .padding(10.dp)
                     )
-                    // Real Call / Test SMS / Share Alert buttons to verify reachability on teammate's phone
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        val realContact = SmsDispatcher.firstRealContact(state.contacts) ?: primaryGuardian
                         OutlinedButton(
                             onClick = {
-                                val target = primaryGuardian?.phone ?: ""
+                                val target = realContact?.phone ?: ""
                                 if (target.isNotBlank()) {
                                     runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$target"))) }
                                 }
                             },
                             modifier = Modifier.weight(1f)
                         ) {
-                            Text("Call ${primaryGuardian?.name?.substringBefore(" ") ?: "Contact"}", fontSize = 11.sp, color = AegisColors.SosRed)
+                            Text("Call", fontSize = 11.sp, color = AegisColors.SosRed)
                         }
                         OutlinedButton(
                             onClick = {
-                                val target = primaryGuardian?.phone ?: ""
-                                val smsIntent = Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:$target")).apply {
-                                    putExtra("sms_body", state.simulatedSmsText)
-                                }
-                                runCatching { context.startActivity(smsIntent) }
+                                val target = realContact?.phone ?: ""
+                                SmsDispatcher.openSmsComposer(context, target, state.simulatedSmsText)
                             },
                             modifier = Modifier.weight(1f)
                         ) {
@@ -541,28 +616,27 @@ private fun GuardianWarRoomContent(
                         }
                         OutlinedButton(
                             onClick = {
-                                val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                                    type = "text/plain"
-                                    putExtra(Intent.EXTRA_TEXT, state.simulatedSmsText)
+                                val target = realContact?.phone ?: ""
+                                val opened = SmsDispatcher.openWhatsAppMessage(context, target, state.simulatedSmsText)
+                                if (!opened) {
+                                    val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                                        type = "text/plain"
+                                        putExtra(Intent.EXTRA_TEXT, state.simulatedSmsText)
+                                    }
+                                    runCatching { context.startActivity(Intent.createChooser(shareIntent, "Share SOS Alert")) }
                                 }
-                                runCatching { context.startActivity(Intent.createChooser(shareIntent, "Share SOS Alert")) }
                             },
                             modifier = Modifier.weight(1f)
                         ) {
-                            Text("Share", fontSize = 11.sp, color = AegisColors.MintIcon)
+                            Text("WhatsApp", fontSize = 11.sp, color = AegisColors.MintIcon)
                         }
                     }
                     OutlinedButton(
                         onClick = {
-                            val latest = state.locationTrail.lastOrNull()
-                            val locUrl = if (latest != null) {
-                                "https://maps.google.com/?q=${String.format(Locale.US, "%.5f,%.5f", latest.lat, latest.lng)}"
-                            } else "Demo Location"
+                            val target = SmsDispatcher.firstRealContact(state.contacts) ?: primaryGuardian
                             AegisNotificationHelper.showPrototypeAlertNotification(
                                 context = context,
-                                userName = state.userName,
-                                recipientName = primaryGuardian?.name ?: "You (Self Test)",
-                                locationUrl = locUrl,
+                                recipientName = target?.name ?: "Trusted Contact",
                                 isDuress = state.alertStatus == AlertStatus.DURESS_COERCED
                             )
                         },

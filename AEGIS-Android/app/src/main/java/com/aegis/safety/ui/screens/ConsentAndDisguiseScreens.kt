@@ -1,5 +1,6 @@
 package com.aegis.safety.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -103,6 +105,7 @@ fun ConsentOnboardingScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(AegisColors.BgCanvas)
+            .imePadding()
             .verticalScroll(rememberScrollState())
             .padding(24.dp),
         verticalArrangement = Arrangement.SpaceBetween
@@ -432,6 +435,8 @@ fun CalculatorDisguiseScreen(
     var secretDigits by remember { mutableStateOf("") }
     var headerTapCount by remember { mutableIntStateOf(0) }
 
+    BackHandler { onExitDisguise() }
+
     fun formatNum(v: Double): String {
         if (v.isNaN() || v.isInfinite()) return "Error"
         return if (v % 1.0 == 0.0 && kotlin.math.abs(v) < 1e12) {
@@ -540,16 +545,28 @@ fun CalculatorDisguiseScreen(
             .padding(horizontal = 18.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.SpaceBetween
     ) {
-        // Minimal Header (Triple-tap "Calculator" to return to AEGIS)
+        // Clean Header with visible Back button + Triple-tap safety
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(Color(0xFF1A1E29))
+                    .clickable { onExitDisguise() }
+                    .padding(horizontal = 12.dp, vertical = 7.dp)
+            ) {
+                Text("‹", color = Color(0xFF60A5FA), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Spacer(modifier = Modifier.width(6.dp))
+                Text("Back", color = Color(0xFFE5E7EB), fontSize = 13.sp, fontWeight = FontWeight.Medium)
+            }
             Text(
                 text = "Calculator",
                 color = Color(0xFF9CA3AF),
-                fontSize = 16.sp,
+                fontSize = 15.sp,
                 fontWeight = FontWeight.Medium,
                 modifier = Modifier.clickable {
                     headerTapCount++
@@ -568,6 +585,8 @@ fun CalculatorDisguiseScreen(
                 ) {
                     Text("Alert Cancelled ✓", color = Color(0xFF34D399), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                 }
+            } else {
+                Spacer(modifier = Modifier.width(48.dp))
             }
         }
 

@@ -1,6 +1,7 @@
 package com.aegis.safety
 
 import android.Manifest
+import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -10,6 +11,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -31,8 +33,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -78,11 +82,34 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun AegisRootApp(viewModel: AegisViewModel) {
     val state by viewModel.uiState.collectAsState()
+    val context = LocalContext.current
+    val manifestHasSendSms = remember {
+        runCatching {
+            val pi = context.packageManager.getPackageInfo(context.packageName, PackageManager.GET_PERMISSIONS)
+            pi.requestedPermissions?.contains(Manifest.permission.SEND_SMS) == true
+        }.getOrDefault(false)
+    }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
     ) {
         viewModel.activateSensors()
+    }
+
+    // Request runtime permissions cleanly (including SEND_SMS only when declared in usbAutoSms build)
+    LaunchedEffect(state.consent.consentAccepted) {
+        if (state.consent.consentAccepted) {
+            val perms = buildList {
+                add(Manifest.permission.ACCESS_FINE_LOCATION)
+                add(Manifest.permission.ACCESS_COARSE_LOCATION)
+                add(Manifest.permission.RECORD_AUDIO)
+                if (manifestHasSendSms) add(Manifest.permission.SEND_SMS)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    add(Manifest.permission.POST_NOTIFICATIONS)
+                }
+            }
+            permissionLauncher.launch(perms.toTypedArray())
+        }
     }
 
     if (!state.consent.consentAccepted) {
@@ -111,6 +138,7 @@ private fun AegisRootApp(viewModel: AegisViewModel) {
                         if (mic || evidence) {
                             add(Manifest.permission.RECORD_AUDIO)
                         }
+                        if (manifestHasSendSms) add(Manifest.permission.SEND_SMS)
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                             add(Manifest.permission.POST_NOTIFICATIONS)
                         }
